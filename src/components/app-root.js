@@ -115,16 +115,6 @@ class AppRoot extends HTMLElement {
         this.themeBtn = themeBtn;
         this.updateThemeBtnIcon();
 
-        // Inject GitHub Buttons Script
-        if (!document.getElementById('github-buttons-script')) {
-            const script = document.createElement('script');
-            script.id = 'github-buttons-script';
-            script.src = 'https://buttons.github.io/buttons.js';
-            script.async = true;
-            script.defer = true;
-            document.head.appendChild(script);
-        }
-
         // View Container
         this.viewContainer = document.createElement('div');
         this.viewContainer.style.height = "100%";

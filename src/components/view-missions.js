@@ -353,15 +353,16 @@ class ViewMissions extends HTMLElement {
     const listContainer = this.querySelector('.missions-list');
 
     const getMissionIcon = (title) => {
-      if (title.includes('Coffee')) return '☕';
-      if (title.includes('Bus')) return '🚌';
-      if (title.includes('dinner')) return '🍕';
-      if (title.includes('Shirt')) return '👕';
-      if (title.includes('directions')) return '🗺️';
-      if (title.includes('Symptoms')) return '🤒';
-      if (title.includes('Market')) return '🍎';
-      if (title.includes('rent')) return '🏠';
-      if (title.includes('Job')) return '💼';
+      const lower = title.toLowerCase();
+      if (lower.includes('coffee')) return '☕';
+      if (lower.includes('bus')) return '🚌';
+      if (lower.includes('dinner')) return '🍕';
+      if (lower.includes('shirt')) return '👕';
+      if (lower.includes('directions')) return '🗺️';
+      if (lower.includes('symptoms')) return '🤒';
+      if (lower.includes('market')) return '🍎';
+      if (lower.includes('rent')) return '🏠';
+      if (lower.includes('job')) return '💼';
       return '📜';
     };
 
