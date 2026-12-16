@@ -12,29 +12,39 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import google.genai as genai
-from google.genai import types
 import asyncio
-import base64
+import functools
+import inspect
 import json
 import logging
-import inspect
-from typing import Optional, List, Dict, Callable
+from typing import Any, Callable, Optional
+
+import google.genai as genai
+from google.genai import types
 
 logger = logging.getLogger(__name__)
 
+
 class GeminiLive:
-    def __init__(self, project_id: str, location: str, model: str, input_sample_rate: int = 16000):
+    def __init__(
+        self,
+        project_id: str,
+        location: str,
+        model: str,
+        input_sample_rate: int = 16000,
+    ):
         self.project_id = project_id
         self.location = location
         self.model = model
         self.input_sample_rate = input_sample_rate
-        print("🚀 GeminiLive initialized with:")
-        print(f"  Project ID: {project_id}")
-        print(f"  Location: {location}")
-        print(f"  Model: {model}")
-        print(f"  Input Sample Rate: {input_sample_rate}")
-        
+        logger.info(
+            "GeminiLive initialized (project=%s, location=%s, model=%s, sample_rate=%s)",
+            project_id,
+            location,
+            model,
+            input_sample_rate,
+        )
+
         # Initialize client
         self.client = genai.Client(vertexai=True, project=project_id, location=location)
         self.tool_mapping = {}
@@ -44,19 +54,19 @@ class GeminiLive:
         return func
 
     async def start_session(
-        self, 
+        self,
         audio_input_queue: asyncio.Queue,
         video_input_queue: asyncio.Queue,
         text_input_queue: asyncio.Queue,
         audio_output_callback: Callable,
         audio_interrupt_callback: Optional[Callable] = None,
-        setup_config: Optional[Dict] = None
+        setup_config: Optional[dict[str, Any]] = None,
     ):
         """
         Connects to Gemini Live and proxies data between queues/callbacks and the session.
         """
 
-        print("⚡️ setup_config", json.dumps(setup_config, indent=4))
+        logger.debug("setup_config: %s", json.dumps(setup_config))
 
         config_args = {
             "response_modalities": [types.Modality.AUDIO]
@@ -99,24 +109,29 @@ class GeminiLive:
                 try:
                     tool_config = setup_config["tools"]
                     if "function_declarations" in tool_config:
-                        fds = []
-                        for fd in tool_config["function_declarations"]:
-                            fds.append(types.FunctionDeclaration(
+                        fds = [
+                            types.FunctionDeclaration(
                                 name=fd.get("name"),
                                 description=fd.get("description"),
-                                parameters=fd.get("parameters")
-                            ))
+                                parameters=fd.get("parameters"),
+                            )
+                            for fd in tool_config["function_declarations"]
+                        ]
                         config_args["tools"] = [types.Tool(function_declarations=fds)]
                 except Exception as e:
                     logger.warning(f"Error parsing tools config: {e}")
 
-        # Config output transcription
-        if "output_audio_transcription" in setup_config:
-            print("💬 output_audio_transcription ENABLED")
-            config_args["output_audio_transcription"] = types.AudioTranscriptionConfig()
-        if "input_audio_transcription" in setup_config:
-            print("💬 input_audio_transcription ENABLED")
-            config_args["input_audio_transcription"] = types.AudioTranscriptionConfig()
+            # Config audio transcription
+            if "output_audio_transcription" in setup_config:
+                logger.debug("output_audio_transcription enabled")
+                config_args["output_audio_transcription"] = (
+                    types.AudioTranscriptionConfig()
+                )
+            if "input_audio_transcription" in setup_config:
+                logger.debug("input_audio_transcription enabled")
+                config_args["input_audio_transcription"] = (
+                    types.AudioTranscriptionConfig()
+                )
 
         config = types.LiveConnectConfig(**config_args)
         
@@ -157,7 +172,9 @@ class GeminiLive:
             async def receive_loop():
                 try:
                     while True:
+                        received_any = False
                         async for response in session.receive():
+                            received_any = True
                             server_content = response.server_content
                             tool_call = response.tool_call
                             
@@ -167,7 +184,7 @@ class GeminiLive:
                                 # if response.usage_metadata:
                                 #     print("💰 Usage metadata:", response.usage_metadata)
 
-                                if server_content.model_turn:
+                                if server_content.model_turn and server_content.model_turn.parts:
                                     for part in server_content.model_turn.parts:
                                         if part.inline_data:
                                             # Audio data being returned
@@ -189,7 +206,9 @@ class GeminiLive:
                                 
                                 if server_content.output_transcription:
                                     # Model output transcription
-                                    print("output_transcription", server_content.output_transcription)
+                                    logger.debug(
+                                        "output_transcription received"
+                                    )
                                     await event_queue.put({
                                         "serverContent": {
                                             "outputTranscription": {
@@ -227,7 +246,10 @@ class GeminiLive:
                                                 result = await tool_func(**args)
                                             else:
                                                 loop = asyncio.get_running_loop()
-                                                result = await loop.run_in_executor(None, lambda: tool_func(**args))
+                                                result = await loop.run_in_executor(
+                                                    None,
+                                                    functools.partial(tool_func, **args),
+                                                )
                                         except Exception as e:
                                             result = f"Error: {e}"
                                         
@@ -256,6 +278,9 @@ class GeminiLive:
                                 if function_responses:
                                     await session.send_tool_response(function_responses=function_responses)
 
+                        if not received_any:
+                            break
+
                 except Exception as e:
                     await event_queue.put({"type": "error", "error": str(e)})
                 finally:
@@ -273,7 +298,12 @@ class GeminiLive:
                         break
                     yield event
             finally:
-                send_audio_task.cancel()
-                send_video_task.cancel()
-                send_text_task.cancel()
-                receive_task.cancel()
+                tasks = (
+                    send_audio_task,
+                    send_video_task,
+                    send_text_task,
+                    receive_task,
+                )
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)

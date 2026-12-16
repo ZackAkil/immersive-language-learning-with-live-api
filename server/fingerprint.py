@@ -15,18 +15,22 @@
 import hashlib
 from fastapi import Request
 
-def generate_fingerprint(request: Request):
+def generate_fingerprint(request: Request) -> str:
     """Generates a unique ID based on client request details."""
-    # Combine IP, User-Agent, and Accept headers
-    # FastAPI request.client can be None in some cases (e.g. test client), handle gracefully
-    client_host = request.client.host if request.client else "unknown"
-    
+    # Prefer the leftmost X-Forwarded-For IP (behind Cloud Run / reverse proxies);
+    # fall back to request.client.host (which can be None in test clients).
+    forwarded_for = request.headers.get("X-Forwarded-For", "")
+    if forwarded_for:
+        client_host = forwarded_for.split(",")[0].strip() or "unknown"
+    else:
+        client_host = request.client.host if request.client else "unknown"
+
     data_points = [
         client_host,
-        request.headers.get('User-Agent', ''),
-        request.headers.get('Accept-Language', ''),
-        request.headers.get('Accept', '')
+        request.headers.get("User-Agent", ""),
+        request.headers.get("Accept-Language", ""),
+        request.headers.get("Accept", ""),
     ]
     # Create a consistent string and hash it
     raw_id = "|".join(str(d) for d in data_points)
-    return hashlib.sha256(raw_id.encode('utf-8')).hexdigest()
+    return hashlib.sha256(raw_id.encode("utf-8")).hexdigest()
