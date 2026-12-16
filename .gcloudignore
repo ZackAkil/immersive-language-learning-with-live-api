@@ -33,6 +33,13 @@ __pycache__/
 venv/
 .venv/
 env/
-# .env
+.env
+.env.*
+!.env.example
+scripts/deploy.sh
+deploy.sh
+.genkit/
+.gemini/
+.geminiignore
 git-crypt-key
 .pytest_cache/
