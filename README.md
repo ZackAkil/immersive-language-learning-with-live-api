@@ -25,7 +25,7 @@ This is an interactive language learning application powered by the **Google Gem
 
 ## Features
 
-- **Missions & Roleplay**: Chose from structured scenarios with specific objectives.
+- **Missions & Roleplay**: Choose from structured scenarios with specific objectives.
 - **Learning Modes**:
   - **Teacher Mode**: Get helpful explanations and translations in your native language.
   - **Immersive Mode**: Strict "No Free Rides" policy where you must speak the target language to proceed.
@@ -42,14 +42,14 @@ This is an interactive language learning application powered by the **Google Gem
 
 ## Prerequisites
 
-- Node.js (v18+)
-- Python (v3.10+)
+- Node.js (v22.23.4+)
+- Python (v3.12+)
 - Google Cloud Project with Vertex AI enabled.
 - Google Cloud Application Default Credentials configured.
 
 ## Video Walkthrough
 
-# [![Immersive Language Learning Walkthrough](http://img.youtube.com/vi/cdATDhw66pk/0.jpg)](http://www.youtube.com/watch?v=cdATDhw66pk)
+[![Immersive Language Learning Walkthrough](https://img.youtube.com/vi/cdATDhw66pk/0.jpg)](https://www.youtube.com/watch?v=cdATDhw66pk)
 
 
 ## Setup
@@ -57,7 +57,7 @@ This is an interactive language learning application powered by the **Google Gem
 ### 1. Clone the repository
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/ZackAkil/immersive-language-learning-with-live-api.git
 cd immersive-language-learning-with-live-api
 ```
 
@@ -106,7 +106,7 @@ To serve the built frontend via the Python server:
     ```
 2.  **Run Server**:
     ```bash
-    python3 server/main.py
+    python3 -m server.main
     ```
 3.  Access at `http://localhost:8000`.
 
@@ -200,3 +200,13 @@ Once you're happy with your changes, use the **One-Click Deployment** or use Ant
 | **Audio** | 1,324       | $12.00 / 1M     | ~$0.0159                |
 | **Text**  | 518         | $2.00 / 1M      | ~$0.0010                |
 | **Total** | **1,842**   |                 | **~$0.017 (1.7 cents)** |
+
+---
+
+## Contributing
+
+Contributions are welcome! Please review [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).

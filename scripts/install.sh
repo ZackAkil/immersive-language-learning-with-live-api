@@ -19,9 +19,12 @@ cd "$(dirname "$0")/.."
 set -e
 
 echo "📦 Installing frontend dependencies..."
-npm install
+npm ci
 
-echo "Installing backend dependencies..."
-pip3 install -r requirements.txt
+echo "🐍 Setting up Python virtual environment and installing backend dependencies..."
+if [ ! -d "venv" ]; then
+    python3 -m venv venv
+fi
+venv/bin/pip install -r requirements.txt
 
-echo "✅ Installation complete! You can now run ./dev.sh to start the app."
+echo "✅ Installation complete! You can now run ./scripts/dev.sh to start the app."

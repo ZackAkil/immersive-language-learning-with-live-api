@@ -14,51 +14,50 @@
 
 
 # Stage 1: Build the Frontend
-FROM node:22-alpine as frontend-builder
+FROM node:22-alpine AS frontend-builder
 WORKDIR /app
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 COPY . .
 RUN npm run build
 
-# Stage 2: Set up the Backend
-FROM python:3.10-slim
-
+# Stage 2: Build Python virtualenv (keeps build tools out of the runtime image)
+FROM python:3.12-slim AS backend-builder
 WORKDIR /app
 
-# Install system dependencies if needed (e.g. for audio processing)
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     gcc \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy backend requirements and install
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy the built frontend assets
-COPY --from=frontend-builder /app/dist ./dist
+# Stage 3: Minimal Runtime
+FROM python:3.12-slim
+WORKDIR /app
 
-# Copy the server code
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --shell /bin/bash appuser
+
+# Copy prebuilt virtualenv, frontend assets, and server code
+COPY --from=backend-builder /opt/venv /opt/venv
+COPY --from=frontend-builder /app/dist ./dist
 COPY server ./server
-# Copy root level scripts/configs if needed (like .env example or deployment scripts, though usually not needed for runtime)
-# We might need to copy specific files if the server code relies on relative paths outside 'server/'
-# The main.py uses "dist" relative to CWD.
 
 # Set environment variables
+ENV PATH="/opt/venv/bin:$PATH"
 ENV PORT=8080
 ENV HOST=0.0.0.0
 ENV PYTHONUNBUFFERED=1
+ENV DEV_MODE=false
+
+USER appuser
 
 # Expose the port
 EXPOSE 8080
 
-# Run the application
-# We run from the root /app so that "server.main" module path works if we run as module, 
-# or just "python server/main.py" as the script does.
-# The script server/main.py has: 
-# if __name__ == "__main__":
-#     import uvicorn
-#     port = int(os.getenv("PORT", 8000))
-#     uvicorn.run(app, host="0.0.0.0", port=port)
 # Run the application as a module to ensure /app is in sys.path
 CMD ["python", "-m", "server.main"]
