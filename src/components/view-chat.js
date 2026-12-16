@@ -27,11 +27,14 @@ class ViewChat extends HTMLElement {
   constructor() {
     super();
     this._mission = null;
+    this._completionTimer = null;
   }
 
   set mission(value) {
     this._mission = value;
-    this.render();
+    if (this.isConnected) {
+      this.render();
+    }
   }
 
   set language(value) {
@@ -51,8 +54,16 @@ class ViewChat extends HTMLElement {
   }
 
   disconnectedCallback() {
+    if (this._completionTimer) {
+      clearTimeout(this._completionTimer);
+      this._completionTimer = null;
+    }
     if (this.audioStreamer) this.audioStreamer.stop();
     if (this.client) this.client.disconnect();
+    if (this.audioPlayer) {
+      this.audioPlayer.interrupt();
+      this.audioPlayer.destroy();
+    }
   }
 
   render() {
@@ -248,7 +259,7 @@ class ViewChat extends HTMLElement {
             display: flex; flex-direction: column; align-items: center; justify-content: center;
         ">
             <div style="background: white; color: var(--color-text-primary); padding: var(--spacing-xl); border-radius: var(--radius-lg); max-width: 500px; text-align: center; box-shadow: var(--shadow-lg);">
-                <h3 style="margin-bottom: var(--spacing-md); color: var(--color-accent-primary);">Opps, this is too popular!</h3>
+                <h3 style="margin-bottom: var(--spacing-md); color: var(--color-accent-primary);">Oops, this is too popular!</h3>
                 <p style="margin-bottom: var(--spacing-lg); line-height: 1.5;">
                     The global quota has been reached. But you can skip the queue by deploying your own version on Google Cloud Run!
                 </p>
@@ -299,10 +310,17 @@ class ViewChat extends HTMLElement {
 
     // Helper to perform navigation
     const doEndSession = () => {
+      if (this._completionTimer) {
+        clearTimeout(this._completionTimer);
+        this._completionTimer = null;
+      }
       // Cleanup Gemini session
       if (this.audioStreamer) this.audioStreamer.stop();
       if (this.client) this.client.disconnect();
-      if (this.audioPlayer) this.audioPlayer.interrupt(); // Stop playback
+      if (this.audioPlayer) {
+        this.audioPlayer.interrupt(); // Stop playback
+        this.audioPlayer.destroy();
+      }
 
       // Disconnect visualizers
       const userViz = this.querySelector("#user-viz");
@@ -328,10 +346,17 @@ class ViewChat extends HTMLElement {
     // Back Button
     const backBtn = this.querySelector("#back-to-missions");
     backBtn.addEventListener("click", () => {
+      if (this._completionTimer) {
+        clearTimeout(this._completionTimer);
+        this._completionTimer = null;
+      }
       // Stop session if active
       if (this.audioStreamer) this.audioStreamer.stop();
       if (this.client) this.client.disconnect();
-      if (this.audioPlayer) this.audioPlayer.interrupt();
+      if (this.audioPlayer) {
+        this.audioPlayer.interrupt();
+        this.audioPlayer.destroy();
+      }
 
       const userViz = this.querySelector("#user-viz");
       const modelViz = this.querySelector("#model-viz");
@@ -342,7 +367,7 @@ class ViewChat extends HTMLElement {
       this.dispatchEvent(
         new CustomEvent("navigate", {
           bubbles: true,
-          detail: { view: "mission-selector" },
+          detail: { view: "missions" },
         })
       );
     });
@@ -394,25 +419,31 @@ class ViewChat extends HTMLElement {
         .catch((e) => console.error("Failed to play winner sound:", e));
 
       // Map score to level
+      const score = args && args.score !== undefined && args.score !== null ? args.score : 0;
       const levels = { 1: "Tiro", 2: "Proficiens", 3: "Peritus" };
-      const level = levels[args.score] || "Proficiens";
+      const level = levels[score] || "Proficiens";
 
       console.log(
         "⏳ [App] Waiting for final audio to play before ending session..."
       );
 
       // Delay cleanup to allow the agent's congratulatory message to be heard
-      setTimeout(() => {
+      if (this._completionTimer) clearTimeout(this._completionTimer);
+      this._completionTimer = setTimeout(() => {
+        this._completionTimer = null;
         // Cleanup
         if (this.audioStreamer) this.audioStreamer.stop();
         if (this.client) this.client.disconnect();
-        if (this.audioPlayer) this.audioPlayer.interrupt();
+        if (this.audioPlayer) {
+          this.audioPlayer.interrupt();
+          this.audioPlayer.destroy();
+        }
 
         // Navigate to summary
         const result = {
-          score: args.score.toString(),
+          score: String(score),
           level: level,
-          notes: args.feedback_pointers,
+          notes: Array.isArray(args?.feedback_pointers) ? args.feedback_pointers : [],
         };
 
         this.dispatchEvent(
@@ -439,6 +470,11 @@ class ViewChat extends HTMLElement {
       console.log("📥 [Gemini] Received response:", response.type);
       if (response.type === MultimodalLiveResponseType.AUDIO) {
         this.audioPlayer.play(response.data);
+      } else if (response.type === MultimodalLiveResponseType.INTERRUPTED) {
+        console.log("🛑 [Gemini] Model interrupted; clearing playback queue");
+        if (this.audioPlayer) {
+          this.audioPlayer.interrupt();
+        }
       } else if (response.type === MultimodalLiveResponseType.TURN_COMPLETE) {
         console.log("✅ [Gemini] Turn complete");
         const transcriptEl = this.querySelector("live-transcript");

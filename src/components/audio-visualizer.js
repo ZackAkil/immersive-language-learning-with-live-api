@@ -23,6 +23,7 @@ class AudioVisualizer extends HTMLElement {
         this.source = null;
         this.dataArray = null;
         this.animationId = null;
+        this._handleResize = () => this.resize();
     }
 
     connectedCallback() {
@@ -40,17 +41,19 @@ class AudioVisualizer extends HTMLElement {
         this.resizeObserver = new ResizeObserver(() => this.resize());
         this.resizeObserver.observe(this);
 
-        window.addEventListener('resize', () => this.resize());
+        window.addEventListener('resize', this._handleResize);
         this.resize();
         this.drawIdle();
     }
 
     disconnectedCallback() {
         if (this.resizeObserver) this.resizeObserver.disconnect();
-        this.stopAudio();
+        window.removeEventListener('resize', this._handleResize);
+        this.disconnect();
     }
 
     resize() {
+        if (!this.canvas) return;
         const rect = this.getBoundingClientRect();
         this.canvas.width = rect.width;
         this.canvas.height = rect.height;
@@ -120,6 +123,7 @@ class AudioVisualizer extends HTMLElement {
     }
 
     drawIdle() {
+        if (!this.canvas || !this.ctx) return;
         const { width, height } = this.canvas;
         this.ctx.clearRect(0, 0, width, height);
 

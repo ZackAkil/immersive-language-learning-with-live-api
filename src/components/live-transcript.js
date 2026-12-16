@@ -146,7 +146,7 @@ class LiveTranscript extends HTMLElement {
 
         .bubble.model {
           align-self: flex-start;
-          color: #333; /* Dark text for model */
+          color: var(--color-text-main, #eaddcf);
           text-align: left;
         }
 

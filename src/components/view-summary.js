@@ -22,7 +22,9 @@ class ViewSummary extends HTMLElement {
 
   set result(value) {
     this._result = value;
-    this.render();
+    if (this.isConnected) {
+      this.render();
+    }
   }
 
   connectedCallback() {
@@ -87,19 +89,18 @@ class ViewSummary extends HTMLElement {
           </div>
         `;
     } else {
+      const score = this._result.score ?? '0';
       this.innerHTML = `
           <div class="container text-center">
             <h2 style="margin-top: var(--spacing-xl); color: var(--color-accent-secondary);">Mission Accomplished!</h2>
             
             <div style="margin: var(--spacing-lg) 0;">
-              ${this._result.score !== "0" && this._result.score !== 0 ? this._renderScore(this._result.score) : '<p style="font-size: 1.2rem; opacity: 0.8;">Practice session complete!</p>'}
+              ${score !== "0" && score !== 0 ? this._renderScore(score) : '<p style="font-size: 1.2rem; opacity: 0.8;">Practice session complete!</p>'}
             </div>
 
             <div class="card" style="text-align: left;">
               <h4 style="border-bottom: 2px solid var(--color-bg); padding-bottom: var(--spacing-sm);">Feedback</h4>
-              <ul style="padding-left: var(--spacing-lg); color: var(--color-text-sub);">
-                ${this._result.notes.map(note => `<li>${note}</li>`).join('')}
-              </ul>
+              <ul id="feedback-list" style="padding-left: var(--spacing-lg); color: var(--color-text-sub);"></ul>
             </div>
 
             <div style="flex: 1;"></div>
@@ -142,6 +143,17 @@ class ViewSummary extends HTMLElement {
             <button id="home-btn" class="btn-primary">Back to mission list</button>
           </div>
         `;
+
+      // Populate model-generated feedback via textContent to prevent DOM XSS
+      const feedbackList = this.querySelector('#feedback-list');
+      const notes = Array.isArray(this._result.notes) ? this._result.notes : [];
+      if (feedbackList) {
+        notes.forEach((note) => {
+          const li = document.createElement('li');
+          li.textContent = String(note);
+          feedbackList.appendChild(li);
+        });
+      }
     }
 
     // Add common button style if not in CSS, or duplicate online styles for now to be safe as I see inline styles used before
