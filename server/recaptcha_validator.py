@@ -15,18 +15,43 @@
 from google.cloud import recaptchaenterprise_v1
 from google.cloud.recaptchaenterprise_v1 import Assessment
 import logging
-from typing import Dict, Any, Optional
+import threading
+from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
+
 class RecaptchaValidator:
-    def __init__(self, project_id: str, recaptcha_key: str, score_threshold: float = 0.5):
+    def __init__(
+        self, project_id: str, recaptcha_key: str, score_threshold: float = 0.5
+    ):
         self.project_id = project_id
         self.recaptcha_key = recaptcha_key
         self.score_threshold = score_threshold
-        self.client = recaptchaenterprise_v1.RecaptchaEnterpriseServiceClient()
+        self._client: Optional[
+            recaptchaenterprise_v1.RecaptchaEnterpriseServiceClient
+        ] = None
+        self._client_lock = threading.Lock()
 
-    def validate_token(self, token: str, recaptcha_action: str) -> Dict[str, Any]:
+    @property
+    def client(self) -> recaptchaenterprise_v1.RecaptchaEnterpriseServiceClient:
+        """Lazily initialize the reCAPTCHA Enterprise client on first use."""
+        if self._client is None:
+            with self._client_lock:
+                if self._client is None:
+                    self._client = (
+                        recaptchaenterprise_v1.RecaptchaEnterpriseServiceClient()
+                    )
+        return self._client
+
+    @client.setter
+    def client(
+        self,
+        value: Optional[recaptchaenterprise_v1.RecaptchaEnterpriseServiceClient],
+    ) -> None:
+        self._client = value
+
+    def validate_token(self, token: str, recaptcha_action: str) -> dict[str, Any]:
         """
         Validate a reCAPTCHA Enterprise token.
 
@@ -118,6 +143,7 @@ class RecaptchaValidator:
             event = recaptchaenterprise_v1.Event()
             event.site_key = self.recaptcha_key
             event.token = token
+            event.expected_action = recaptcha_action
 
             # Create the assessment
             assessment = recaptchaenterprise_v1.Assessment()
